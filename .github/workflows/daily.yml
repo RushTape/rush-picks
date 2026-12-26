@@ -1,0 +1,82 @@
+name: Rush picks daily
+on:
+  schedule:
+    - cron: "*/30 12-23 * * *"   # auto: publishes once a day, starting 4h before the first game
+    - cron: "0 9 * * *"    # grade yesterday: 4-5 AM Eastern
+    - cron: "*/20 23,0-3 * * *"  # closing-line capture during game hours
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "What to run"
+        type: choice
+        options: [auto, picks, grade, close, train]
+        default: auto
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: rush-picks
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m unittest tests.test_core
+      - name: Pick the job
+        id: j
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 9 * * *" ]; then echo "job=grade" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "*/20 23,0-3 * * *" ]; then echo "job=close" >> "$GITHUB_OUTPUT"
+          else echo "job=auto" >> "$GITHUB_OUTPUT"; fi
+      - name: Run
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          SITE_ENV: ${{ vars.SITE_ENV || 'dev' }}
+        run: |
+          case "${{ steps.j.outputs.job }}" in
+            train) python -m hoopsedge train ;;
+            close) python -m hoopsedge close ;;
+            grade) python -m hoopsedge update && python -m hoopsedge grade && python -m hoopsedge report ;;
+            auto) python -m hoopsedge auto ;;
+            *) python -m hoopsedge update || echo "::warning::ratings update failed, using saved ratings"
+               python -m hoopsedge today ;;
+          esac
+      - name: Save results
+        id: save
+        run: |
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          git config user.name "rush-picks-bot"
+          git config user.email "rush-picks-bot@users.noreply.github.com"
+          git add data site/picks.json site/record.json site/meta.json site/history.json site/config.json site/injuries.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "daily ${{ steps.j.outputs.job }} $(date -u +%F)"
+            git pull --rebase
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+  deploy:
+    needs: run
+    if: needs.run.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4

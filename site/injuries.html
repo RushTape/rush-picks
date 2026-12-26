@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NBA Injuries &amp; Roster News | RushTape</title><link rel="stylesheet" href="styles.css"><style>body.embed{padding:0;background:transparent}</style></head><body><div class="wrap">
+<div class="ribbon" id="env" hidden></div>
+<h1>NBA Injuries &amp; Roster News <span class="pill">LIVE</span></h1>
+<nav class="nav" aria-label="Sections"><a href="picks.html">Picks</a><a href="history.html">Past picks</a><a href="injuries.html" aria-current="page">Injuries &amp; news</a></nav>
+<p class="sub" id="upd">Who's out, who's questionable, and what it means for tonight's picks. Check status again close to tip-off.</p>
+<div class="demo" id="demo" hidden><b>DEMO DATA</b> &mdash; sample players for testing the look. Not real reports.</div>
+<div class="chips" id="sf" role="group" aria-label="Filter by status"></div>
+<input id="q" class="search" type="search" placeholder="Search team or player" aria-label="Search team or player">
+<main id="list" aria-live="polite"></main>
+<div class="foot">Injury data comes from public reports and can change at any time. Entertainment &amp; information only &mdash; not betting advice. 21+. Problem gambling? Call or text <b>1-800-GAMBLER</b>. &nbsp;<a href="disclaimer.html">Full details</a> &middot; <a href="responsible.html">Play responsibly</a></div></div><script src="injuries.js"></script><script>fetch("config.json?"+Date.now()).then(r=>r.ok?r.json():{}).then(c=>{if(c&&c.env==="dev"){const b=document.getElementById("env");b.hidden=false;b.textContent="DEV SITE \u00b7 test version"}}).catch(()=>{})</script></body></html>
