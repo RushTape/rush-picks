@@ -2,7 +2,7 @@ name: Rush picks daily
 on:
   schedule:
     - cron: "*/30 12-23 * * *"   # auto: publishes once a day, starting 4h before the first game
-    - cron: "0 9 * * *"    # grade yesterday: 4-5 AM Eastern
+    - cron: "0 9,10,11 * * *"    # grade yesterday: 4-5 AM Eastern
     - cron: "*/20 23,0-3 * * *"  # closing-line capture during game hours
   workflow_dispatch:
     inputs:
@@ -36,7 +36,7 @@ jobs:
         id: j
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 9 * * *" ]; then echo "job=grade" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 9,10,11 * * *" ]; then echo "job=grade" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "*/20 23,0-3 * * *" ]; then echo "job=close" >> "$GITHUB_OUTPUT"
           else echo "job=auto" >> "$GITHUB_OUTPUT"; fi
       - name: Run
