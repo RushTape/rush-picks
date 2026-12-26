@@ -7,7 +7,7 @@ def current_season(today=None):
 def default_seasons(n=4,today=None):
     y=int(current_season(today)[:4])
     return [f"{y-i}-{(y-i+1)%100:02d}" for i in range(n-1,-1,-1)]
-def games(seasons,retries=3):
+def _nba_games(seasons,retries=3):
     import time
     for k in range(retries):
         try:return _games(seasons)
@@ -64,3 +64,36 @@ def schedule(d):
         return out
     except Exception:
         return None
+
+ESPN_FIX={"GS":"GSW","NO":"NOP","NY":"NYK","SA":"SAS","UTAH":"UTA","WSH":"WAS","PHO":"PHX"}
+def espn_games(days=21,today=None):
+    from datetime import datetime,timedelta
+    from zoneinfo import ZoneInfo
+    from nba_api.stats.static import teams
+    valid={t["abbreviation"] for t in teams.get_teams()}
+    end=today or datetime.now(ZoneInfo("America/New_York")).date()
+    out=[]
+    for i in range(days,-1,-1):
+        d=end-timedelta(days=i)
+        r=requests.get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",params=dict(dates=d.strftime("%Y%m%d")),timeout=20,headers={"User-Agent":"RushTape/1.0"})
+        r.raise_for_status()
+        evs=(r.json() or {}).get("events") or []
+        live=[e for e in evs if not e["status"]["type"].get("completed") and e["status"]["type"].get("name") not in ("STATUS_POSTPONED","STATUS_CANCELED")]
+        if live:continue
+        for e in evs:
+            if not e["status"]["type"].get("completed"):continue
+            if (e.get("season") or {}).get("type")!=2:continue
+            cs=e["competitions"][0]["competitors"]
+            h=[c for c in cs if c["homeAway"]=="home"];a=[c for c in cs if c["homeAway"]=="away"]
+            if len(h)!=1 or len(a)!=1:continue
+            ha,aa=[ESPN_FIX.get(x["team"]["abbreviation"],x["team"]["abbreviation"]) for x in (h[0],a[0])]
+            if ha not in valid or aa not in valid:continue
+            out.append(dict(id="espn"+str(e["id"]),season=current_season(d),date=d,home=ha,away=aa,hpts=int(float(h[0]["score"])),apts=int(float(a[0]["score"]))))
+    out.sort(key=lambda r:(r["date"],r["id"]))
+    return out
+def games(seasons,retries=3):
+    if os.environ.get("GITHUB_ACTIONS"):return espn_games()
+    try:return _nba_games(seasons,retries)
+    except Exception:
+        if len(seasons)>2:raise
+        return espn_games()
